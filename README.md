@@ -1,5 +1,7 @@
 # FraudLens: Transaction Fraud Detection System
 
+[![CI](https://github.com/MahdiHbb1/fraud-app-project/actions/workflows/ci.yml/badge.svg)](https://github.com/MahdiHbb1/fraud-app-project/actions/workflows/ci.yml)
+
 AI-based transaction fraud detection dashboard built with Streamlit and scikit-learn for **BMT Insan Mandiri** financial cooperative. Designed to support both single-transaction screening and batch CSV/Excel audit workflows while preserving original human-readable transaction records.
 
 Live deployment target: [fraudlens.streamlit.app](https://fraudlens.streamlit.app)
@@ -69,9 +71,12 @@ pip install -r requirements.txt
 
 # 3. Launch the Streamlit application
 streamlit run app.py.py
+
+# 4. Run preprocessing and risk-tier unit tests
+pytest -v test_smart_mapping.py
 ```
 
-> **Note on entrypoint and tests**: The active application entrypoint is currently `app.py.py`. Legacy backup scripts (`app.py.py.py`, `oldapp.py.py`) and earlier iteration notes remain in the repository pending cleanup. `test_smart_mapping.py` documents four column-mapping test cases, though its local `sys.path` currently points to an original development directory and imports `app`, so the import line needs adjusting before running directly from a fresh clone.
+> **Note on entrypoint**: `app.py.py` is kept as the active entrypoint referenced by Streamlit Community Cloud and `.devcontainer/devcontainer.json`, while legacy duplicate scripts and stale notes have been removed. `test_smart_mapping.py` loads `clean_and_prepare_data` and `calculate_risk_score` directly via Python's `ast` module so tests run cleanly without triggering Streamlit page setup.
 
 ## Repository Structure
 
@@ -79,7 +84,8 @@ streamlit run app.py.py
 app.py.py                        # Active Streamlit application (4 modules)
 requirements.txt                 # Python dependencies (pinned scikit-learn==1.6.1)
 .gitattributes                   # Git LFS tracking rule for *.pkl artifacts
-test_smart_mapping.py            # Column-mapping and duplicate-index test script
+.github/workflows/ci.yml         # Syntax check, lint, and pytest workflow
+test_smart_mapping.py            # Portable pytest suite for preprocessing & risk tiers
 PRODUCTION_REFACTOR_SUMMARY.md   # Engineering notes on Display/Model View refactor
 *.pkl (9 files, Git LFS)         # Trained models, scaler, encoders, and metadata
 ```
