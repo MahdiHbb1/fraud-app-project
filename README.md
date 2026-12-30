@@ -1,58 +1,85 @@
-# **Panduan Deployment Aplikasi Deteksi Fraud ke Streamlit Community Cloud**
+# FraudLens: Transaction Fraud Detection System
 
-Ini adalah panduan langkah-demi-langkah untuk mendeploy aplikasi Streamlit Anda secara gratis.
+AI-based transaction fraud detection dashboard built with Streamlit and scikit-learn for **BMT Insan Mandiri** financial cooperative. Designed to support both single-transaction screening and batch CSV/Excel audit workflows while preserving original human-readable transaction records.
 
-## **Prasyarat**
+Live deployment target: [fraudlens.streamlit.app](https://fraudlens.streamlit.app)
 
-1. **Akun GitHub:** Anda memerlukannya untuk menyimpan kode Anda. (gratis)  
-2. **Akun Streamlit Community Cloud:** Daftar di [share.streamlit.io](https://share.streamlit.io/) menggunakan akun GitHub Anda. (gratis)  
-3. **File Artefak Model:** Anda harus memiliki semua file .pkl yang dihasilkan oleh notebook Colab Anda.
+## Architecture
 
-## **Langkah 1: Siapkan Folder Proyek Anda (di Komputer Lokal)**
+```mermaid
+flowchart LR
+    A["Input: CSV, Excel, or Form"] --> B["Smart Column Mapping (clean_and_prepare_data)"]
+    B --> C["Display View (df_display, original text)"]
+    B --> D["Model View (df_model, numeric pipeline)"]
+    D --> E["Feature Engineering (errorBalanceOrig, errorBalanceDest)"]
+    E --> F["Alphabetical Label Encoding (CASH_IN=0 to TRANSFER=4)"]
+    F --> G["Git LFS Artifacts (Random Forest, Decision Tree, Scaler)"]
+    G --> H["Risk Tiering (MINIMAL to CRITICAL)"]
+    C --> I["Audit Table and CSV Export"]
+    H --> I
+```
 
-Buat satu folder baru di komputer Anda, misalnya fraud-detection-app.
+## Core Modules
 
-Masukkan file-file berikut ke dalam folder tersebut:
+The Streamlit application (`app.py.py`) provides four modules via sidebar navigation:
 
-1. **app.py** (Kode yang baru saya berikan)  
-2. **requirements.txt** (File yang baru saya berikan)  
-3. **decision\_tree\_fraud\_model.pkl** (Unduh dari Colab)  
-4. **random\_forest\_fraud\_model.pkl** (Unduh dari Colab)  
-5. **scaler.pkl** (Unduh dari Colab)  
-6. **label\_encoder\_type.pkl** (Unduh dari Colab)  
-7. **label\_encoder\_amount\_cat.pkl** (Unduh dari Colab)  
-8. **feature\_columns.pkl** (Unduh dari Colab)  
-9. **model\_comparison.pkl** (Unduh dari Colab)  
-10. **model\_info.pkl** (Unduh dari Colab)  
-11. **random\_forest\_model\_info.pkl** (Unduh dari Colab)
+1. **Dashboard & Model Performance**: Compares Decision Tree and Random Forest models using precomputed comparison artifacts (`model_comparison.pkl`, `model_info.pkl`, `random_forest_model_info.pkl`) and Plotly visualizations.
+2. **Real-Time Transaction Analysis**: Screens individual transactions across `CASH_IN`, `CASH_OUT`, `DEBIT`, `PAYMENT`, and `TRANSFER` with selectable model inference (Random Forest or Decision Tree) and Rupiah (`Rp`) currency formatting.
+3. **Batch Processing & Reports**: Accepts CSV or Excel uploads, runs smart column mapping and numeric cleaning, scores transactions in bulk, displays summary metrics, and exports flagged fraud cases as CSV.
+4. **Analytics & Insights**: Explores processed transaction distributions and risk breakdowns.
 
-**PENTING:** Pastikan semua 11 file (atau lebih) ini berada di *root* (folder utama) yang sama.
+### Risk Scoring Thresholds
 
-## **Langkah 2: Unggah Proyek ke GitHub**
+Implemented in `calculate_risk_score()` inside `app.py.py`:
 
-1. Buat **repository baru** di GitHub (misalnya, fraud-app-project).  
-2. Unggah *semua* file dari folder lokal Anda (termasuk semua file .pkl) ke repository GitHub ini.
+| Probability Range | Tier | Recommended Action |
+|---|---|---|
+| `>= 0.90` | `CRITICAL` | Block transaction and investigate immediately |
+| `0.70 - 0.89` | `HIGH` | Manual review required before processing |
+| `0.50 - 0.69` | `MEDIUM` | Enhanced monitoring recommended |
+| `0.30 - 0.49` | `LOW` | Standard processing with routine checks |
+| `< 0.30` | `MINIMAL` | Proceed with standard workflow |
 
-**Catatan:** GitHub mungkin memberi peringatan untuk file .pkl yang besar. Jika ukurannya di atas 100MB (seharusnya tidak), Anda mungkin perlu menggunakan [Git LFS](https://git-lfs.github.com/), tetapi untuk model-model ini, unggahan normal seharusnya sudah cukup.
+## Key Engineering Decisions
 
-## **Langkah 3: Deploy di Streamlit Community Cloud**
+- **Display View vs. Model View isolation**: Uploaded files are kept intact in `st.session_state['df_display']` for audit readability and CSV exports, while `clean_and_prepare_data()` generates a separate numerical `st.session_state['df_model']` strictly for inference.
+- **Train/inference encoding parity**: Earlier iterations used a custom transaction-type mapping that conflicted with scikit-learn's alphabetical `LabelEncoder`. The refactored pipeline enforces alphabetical parity (`CASH_IN=0`, `CASH_OUT=1`, `DEBIT=2`, `PAYMENT=3`, `TRANSFER=4`) with fallback handling.
+- **Balance discrepancy feature engineering**: Computes `errorBalanceOrig` (`newbalanceOrig + amount - oldbalanceOrg`) and `errorBalanceDest` (`oldbalanceDest + amount - newbalanceDest`) before aligning inputs to the fixed feature order: `step`, `type`, `amount`, `oldbalanceOrg`, `newbalanceOrig`, `newbalanceDest`, `oldbalanceDest`, `errorBalanceOrig`, `errorBalanceDest`.
+- **Git LFS model storage**: All 9 serialized `.pkl` artifacts (Random Forest and Decision Tree models, scaler, encoders, feature column list, and model metadata) are tracked via Git LFS (`.gitattributes`: `*.pkl filter=lfs diff=lfs merge=lfs -text`).
 
-1. Login ke [share.streamlit.io](https://share.streamlit.io/).  
-2. Klik tombol **"New app"** (biasanya di kanan atas).  
-3. **"Deploy from GitHub"**:  
-   * **Repository:** Pilih repository fraud-app-project Anda.  
-   * **Branch:** main (atau master).  
-   * **Main file path:** app.py (Streamlit biasanya mendeteksi ini secara otomatis).  
-4. Klik **"Deploy\!"**.
+## Tech Stack
 
-## **Langkah 4: Selesai\!**
+| Layer | Tools |
+|---|---|
+| Interface & Visualization | `Streamlit`, `Plotly` |
+| ML & Preprocessing | `scikit-learn==1.6.1`, `imbalanced-learn`, `joblib` |
+| Data Handling | `pandas`, `NumPy`, `openpyxl` |
+| Artifact Storage | `Git LFS` |
 
-Streamlit akan:
+## Quick Start
 
-1. Meng-kloning repository GitHub Anda.  
-2. Membaca requirements.txt dan meng-install semua library (pandas, streamlit, openpyxl, dll.).  
-3. Menjalankan app.py.
+```bash
+# 1. Clone the repository and pull LFS model artifacts
+git clone https://github.com/MahdiHbb1/fraud-app-project.git
+cd fraud-app-project
+git lfs pull
 
-Proses ini mungkin memakan waktu 2-5 menit. Setelah selesai, Anda akan mendapatkan **URL publik** (misalnya: https://nama-anda-fraud-app-project-app-xyz.streamlit.app) yang dapat Anda bagikan **langsung** ke dosen atau mitra bank Anda untuk presentasi.
+# 2. Install dependencies
+pip install -r requirements.txt
 
-Aplikasi Anda sudah live\!
+# 3. Launch the Streamlit application
+streamlit run app.py.py
+```
+
+> **Note on entrypoint and tests**: The active application entrypoint is currently `app.py.py`. Legacy backup scripts (`app.py.py.py`, `oldapp.py.py`) and earlier iteration notes remain in the repository pending cleanup. `test_smart_mapping.py` documents four column-mapping test cases, though its local `sys.path` currently points to an original development directory and imports `app`, so the import line needs adjusting before running directly from a fresh clone.
+
+## Repository Structure
+
+```text
+app.py.py                        # Active Streamlit application (4 modules)
+requirements.txt                 # Python dependencies (pinned scikit-learn==1.6.1)
+.gitattributes                   # Git LFS tracking rule for *.pkl artifacts
+test_smart_mapping.py            # Column-mapping and duplicate-index test script
+PRODUCTION_REFACTOR_SUMMARY.md   # Engineering notes on Display/Model View refactor
+*.pkl (9 files, Git LFS)         # Trained models, scaler, encoders, and metadata
+```
