@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
-from typing import Tuple
 
 import pandas as pd
 import pytest
@@ -32,8 +31,8 @@ def _load_target_functions() -> dict[str, object]:
         raise RuntimeError(f"Missing expected functions in {APP_PATH}: {sorted(missing)}")
 
     module = ast.Module(body=selected, type_ignores=[])
-    namespace: dict[str, object] = {"pd": pd, "Tuple": Tuple}
-    exec(compile(module, str(APP_PATH), "exec"), namespace)
+    namespace: dict[str, object] = {"pd": pd, "Tuple": tuple}
+    exec(compile(module, str(APP_PATH), "exec"), namespace)  # noqa: S102
     return namespace
 
 
